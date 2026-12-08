@@ -61,9 +61,14 @@ h1{margin:0;font:400 80px/.8 Gloock,"Bodoni 72",Didot,"Bodoni MT",Georgia,serif;
 .look i{display:block;font-size:13px;color:var(--mut);line-height:1.25}
 .look[aria-pressed=true] canvas{outline-color:var(--ink)}
 .look[aria-pressed=true] b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
-.roll button{flex:none;border:0;background:none;padding:0;min-height:44px}
+.roll{padding-top:6px}
+.rp{flex:none;position:relative;padding:10px 12px 0 0}
+.roll .pick{display:block;border:0;background:none;padding:0;min-height:44px}
 .roll canvas{display:block;height:56px;width:auto;outline:2px solid transparent;outline-offset:2px}
-.roll button[aria-pressed=true] canvas{outline-color:var(--ink)}
+.roll .pick[aria-pressed=true] canvas{outline-color:var(--ink)}
+.roll .x{position:absolute;top:0;right:0;width:26px;height:26px;padding:0;border:0;background:var(--ink);color:var(--paper);display:grid;place-items:center;box-shadow:0 0 0 2px var(--paper)}
+.roll .x::after{content:"";position:absolute;inset:-9px}
+.roll .x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .link{border:0;background:none;padding:0;min-height:44px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-align:left}
 .actions{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--paper);border-top:1px solid var(--rule)}
 .btn{min-height:50px;padding:0 16px;border:1.5px solid var(--ink);border-radius:0;background:transparent;font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;position:relative;white-space:nowrap}
@@ -86,7 +91,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .imgs .btn{width:100%}
 .imgs img{width:100%;max-height:55vh;object-fit:contain;-webkit-touch-callout:default}
 .imgs a{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
-@media(hover:hover){.look:hover canvas,.roll button:hover canvas{outline-color:var(--rule)}.btn:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.btn.ink:hover{background:#000}}
+@media(hover:hover){.look:hover canvas,.roll .pick:hover canvas{outline-color:var(--rule)}.roll .x:hover{background:#000}.btn:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.btn.ink:hover{background:#000}}
 @media(min-width:600px){.look{width:112px}.poster{--maxh:62svh}}
 @media(min-width:960px){
  .page{grid-template-columns:minmax(0,1fr) 300px;column-gap:44px;grid-template-areas:"poster side";padding-bottom:36px}
@@ -262,7 +267,7 @@ const ro=new ResizeObserver(fitTitle);ro.observe($('page'));
 function label(){const p=P(),f=film(p.f);
   $('tt').textContent=f.t;$('fname').textContent=f.id==='none'?'No film, auto grade only':f.n+', '+f.s[0].toLowerCase()+f.s.slice(1);$('fdesc').textContent=f.d;fitTitle();
   for(const b of document.querySelectorAll('.look'))b.setAttribute('aria-pressed',b.dataset.id===p.f);
-  for(const b of document.querySelectorAll('.roll button'))b.setAttribute('aria-pressed',+b.dataset.i===cur)}
+  for(const b of document.querySelectorAll('.roll .pick'))b.setAttribute('aria-pressed',+b.dataset.i===cur)}
 function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const p=P();if(!p)return;
   if(cv.width!==p.pv.width||cv.height!==p.pv.height){cv.width=p.pv.width;cv.height=p.pv.height}
   $('poster').style.setProperty('--ar',(p.pv.width/p.pv.height).toFixed(4));
@@ -273,14 +278,18 @@ function paint(){if(!last)return;pr.classList.toggle('orig',orig);ctx.putImageDa
 function thumbs(){const p=P();$('looks').innerHTML=FILMS.map(f=>`<button class="look" data-id="${f.id}" aria-pressed="false"><canvas width="${p.th.width}" height="${p.th.height}"></canvas><b>${f.t}</b><i>${f.ls||f.iso}</i></button>`).join('');
   for(const b of document.querySelectorAll('.look'))b.querySelector('canvas').getContext('2d').putImageData(develop(p.td,p.th.width,p.th.height,p.a,film(b.dataset.id),1,p.thh),0,0);
   label()}
-function roll(){const many=photos.length>1;$('rollSec').hidden=!many;$('saveAll').hidden=!many;$('rollN').textContent=photos.length+' open';
-  $('roll').innerHTML=many?photos.map((p,i)=>`<button data-i="${i}" aria-label="${esc(p.name)}" aria-pressed="false"><canvas width="${p.th.width}" height="${p.th.height}"></canvas></button>`).join(''):'';
-  for(const b of document.querySelectorAll('.roll button'))b.querySelector('canvas').getContext('2d').drawImage(photos[b.dataset.i].th,0,0)}
+function roll(){const many=photos.length>1,own=!photos[0].sample;$('rollSec').hidden=!own;$('saveAll').hidden=!many;$('all').hidden=!many;$('rollN').textContent=photos.length+' open';
+  $('roll').innerHTML=own?photos.map((p,i)=>`<div class="rp"><button class="pick" data-i="${i}" aria-label="${esc(p.name)}" aria-pressed="false"><canvas width="${p.th.width}" height="${p.th.height}"></canvas></button><button class="x" data-x="${i}" aria-label="Remove ${esc(p.name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join(''):'';
+  for(const b of document.querySelectorAll('.roll .pick'))b.querySelector('canvas').getContext('2d').drawImage(photos[b.dataset.i].th,0,0)}
+// remove a photo from the session; the last one out brings back the sample
+function removePhoto(i){const [gone]=photos.splice(i,1);if(gone&&gone.img&&gone.img.close)gone.img.close();
+  if(!photos.length){const s=prep(sample(),'Sample scene');s.sample=true;photos=[s];cur=0}else if(i<cur)cur--;else if(cur>=photos.length)cur=photos.length-1;
+  roll();select(cur);toast(`Removed ${gone.name}.`)}
 function select(i){cur=i;render();thumbs()}
 function setFilm(id){P().f=id;label();render()}
 
 $('looks').addEventListener('click',e=>{const b=e.target.closest('.look');if(b)setFilm(b.dataset.id)});
-$('roll').addEventListener('click',e=>{const b=e.target.closest('button');if(b)select(+b.dataset.i)});
+$('roll').addEventListener('click',e=>{const x=e.target.closest('.x');if(x){removePhoto(+x.dataset.x);return}const b=e.target.closest('.pick');if(b)select(+b.dataset.i)});
 $('all').addEventListener('click',()=>{const f=P().f;photos.forEach(q=>q.f=f);toast(`${film(f).n} is now on all ${photos.length} photos.`)});
 
 // press and hold the print to see it before grading
