@@ -1,9 +1,9 @@
 // Bloom offline cache. Bump VERSION whenever any file below changes.
-const VERSION = 'bloom-v5';
+const VERSION = 'bloom-v6';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/gloock-400.woff2', 'fonts/hanken-grotesk-var.woff2', 'fonts/hanken-grotesk-italic.woff2',
-  'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
+  'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'vendor/anthropic-sdk.js'
 ];
 // cache:'reload' skips the browser's HTTP cache, so an update never stores a stale copy.
 self.addEventListener('install', e => {

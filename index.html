@@ -91,6 +91,15 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .imgs .btn{width:100%}
 .imgs img{width:100%;max-height:55vh;object-fit:contain;-webkit-touch-callout:default}
 .imgs a{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.ov .box.narrow{width:min(460px,100%)}
+.field{display:grid;gap:6px}
+.field b{font-weight:600;font-size:14px}
+.field input{min-height:50px;border:1.5px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);padding:0 12px;font:inherit;font-size:16px;width:100%}
+.field input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
+.look[aria-busy=true] canvas{animation:think 1.1s ease-in-out infinite alternate}
+@keyframes think{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.look[aria-busy=true] canvas{animation:none;opacity:.6}}
 @media(hover:hover){.look:hover canvas,.roll .pick:hover canvas{outline-color:var(--rule)}.roll .x:hover{background:#000}.btn:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.btn.ink:hover{background:#000}}
 @media(min-width:600px){.look{width:112px}.poster{--maxh:62svh}}
 @media(min-width:960px){
@@ -129,7 +138,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
       <div class="roll" id="roll"></div>
     </section>
     <section class="sec" aria-label="Film stocks">
-      <div class="sh"><div class="pair"><b>Film stock</b><i>Pick one. Hold the print to see the original.</i></div></div>
+      <div class="sh"><div class="pair"><b>Film stock</b><i>Pick one. Hold the print to see the original.</i></div><button class="link" id="keyBtn" hidden>API key</button></div>
       <div class="looks" id="looks"></div>
     </section>
     <div class="actions">
@@ -141,11 +150,19 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovt"><div class="box"><h2 id="ovt">Your prints</h2><p id="ovp">Press and hold a print, then choose Save to Photos. On a computer, right-click it and choose Save image.</p><div class="imgs" id="outs"></div><button class="btn" id="close">Close</button></div></div>
+<div class="ov" id="kov" role="dialog" aria-modal="true" aria-labelledby="kovt"><form class="box narrow" id="kform">
+  <h2 id="kovt">AI grade</h2>
+  <p>Claude looks at a small copy of the photo and grades it for you. Paste your Anthropic API key to turn this on. The key stays on this phone and is sent only to Anthropic.</p>
+  <label class="field"><b>API key</b><input id="kin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..." required></label>
+  <div class="row"><button class="btn ink" type="submit">Save key</button><button class="btn" type="button" id="kcancel">Cancel</button></div>
+  <button class="link" type="button" id="kdel" hidden>Remove the saved key</button>
+</form></div>
 <script>
 {
 const $=id=>document.getElementById(id);
 const FILMS=[
  {id:'none',ls:'Auto only',t:'Original',n:'No film',iso:'',s:'Graded, no film character',d:'No grain, no colour shift.'},
+ {id:'ai',ls:'By Claude',t:'AI grade',n:'AI grade',iso:'',s:'Graded by Claude for this photo',d:'Claude looks at the photo and grades it.'},
  {id:'portrait',t:'Portrait',n:'Portrait 400',iso:'400',s:'After Kodak Portra',d:'Soft contrast, warm skin, gentle pastels, fine grain.',sat:.88,con:-.08,lift:[.04,.035,.03],gain:[1,.98,.94],gam:[.97,1,1.04],sh:[.01,0,-.01],hi:[.03,.015,-.02],grain:.18,hal:.1},
  {id:'gold',t:'Gold',n:'Gold 200',iso:'200',s:'After Kodak Gold',d:'Golden warmth, punchy colour, nostalgic yellows.',sat:1.12,con:.08,lift:[.03,.02,0],gain:[1,.97,.86],gam:[.95,.98,1.08],sh:[.02,.01,-.03],hi:[.05,.03,-.04],grain:.22,hal:.12},
  {id:'cine',t:'Cine',n:'Cine 800T',iso:'800T',s:'After CineStill 800T',d:'Tungsten balance, teal shadows, red glow around lights.',sat:1.05,con:.1,lift:[0,.03,.06],gain:[.95,1,1.06],gam:[1.05,1,.94],sh:[-.03,.01,.05],hi:[.02,0,-.02],grain:.3,hal:.75},
@@ -158,6 +175,8 @@ const FILMS=[
  {id:'instant',ls:'Instant print',t:'Instant',n:'Instant',iso:'',s:'Integral instant film',d:'Creamy, low contrast, cool shadows, soft corners.',sat:.85,con:-.15,lift:[.06,.07,.09],gain:[.98,.96,.88],gam:[1,1,1],sh:[-.01,.01,.04],hi:[.04,.03,-.02],grain:.1,hal:.05,vig:.35},
  {id:'cross',ls:'X-pro',t:'Cross',n:'Cross process',iso:'',s:'Slide film in negative chemistry',d:'Yellow-green highlights, blue shadows, high contrast.',sat:1.25,con:.3,lift:[0,.02,.12],gain:[1,1.02,.8],gam:[1.1,.9,1.2],sh:[-.02,.02,.05],hi:[.03,.05,-.06],grain:.2,hal:.05}
 ];
+// the AI grade calls the Anthropic API, which the Claude viewer's sandbox doesn't allow
+const AI_OK=window.top===window;if(!AI_OK)FILMS.splice(1,1);
 const DEF=()=>({exp:0,con:0,hi:0,sh:0,temp:0,tint:0,sat:0,vib:0,fade:0,grain:0,hal:0,vig:0});
 const cl=x=>x<0?0:x>1?1:x;
 const PHONE=matchMedia('(pointer:coarse)').matches;
@@ -255,6 +274,7 @@ function titleInk(cols){let c=cols[0].slice();for(let i=0;i<30&&contrast(c,PAPER
 let photos=[],cur=0,orig=false,raf=0,last=null,dl=null,tt=0,working=false;
 const cv=$('cv'),ctx=cv.getContext('2d'),pr=$('print');
 const P=()=>photos[cur],film=id=>FILMS.find(f=>f.id===id)||FILMS[0];
+const gradeOf=p=>p.f==='ai'&&p.ai?p.ai.a:p.a,filmOf=p=>p.f==='ai'?(p.ai?p.ai.f:FILMS[0]):film(p.f);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3500)};
 const tick=()=>new Promise(r=>setTimeout(r,30));
@@ -264,19 +284,20 @@ function fitTitle(){const h=$('title'),s=$('tt');h.style.fontSize='100px';const 
   const cap=matchMedia('(min-width:960px)').matches?Math.max(64,innerHeight*.12):Math.max(44,innerHeight*.075);h.style.fontSize=Math.min(100*box/w*.985,cap)+'px'}
 const ro=new ResizeObserver(fitTitle);ro.observe($('page'));
 
-function label(){const p=P(),f=film(p.f);
+function label(){const p=P(),f=p.f==='ai'&&!p.ai?film('ai'):filmOf(p);
   $('tt').textContent=f.t;$('fname').textContent=f.id==='none'?'No film, auto grade only':f.n+', '+f.s[0].toLowerCase()+f.s.slice(1);$('fdesc').textContent=f.d;fitTitle();
   for(const b of document.querySelectorAll('.look'))b.setAttribute('aria-pressed',b.dataset.id===p.f);
   for(const b of document.querySelectorAll('.roll .pick'))b.setAttribute('aria-pressed',+b.dataset.i===cur)}
 function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const p=P();if(!p)return;
   if(cv.width!==p.pv.width||cv.height!==p.pv.height){cv.width=p.pv.width;cv.height=p.pv.height}
   $('poster').style.setProperty('--ar',(p.pv.width/p.pv.height).toFixed(4));
-  last=develop(p.pd,p.pv.width,p.pv.height,p.a,film(p.f),1,p.ph);paint();
+  last=develop(p.pd,p.pv.width,p.pv.height,gradeOf(p),filmOf(p),1,p.ph);paint();
   const cols=palette(last);[...$('sw').children].forEach((s,i)=>{s.style.backgroundColor=hex(cols[i]);s.title=hex(cols[i])});
   document.documentElement.style.setProperty('--title',titleInk(cols))})}
 function paint(){if(!last)return;pr.classList.toggle('orig',orig);ctx.putImageData(orig?P().pd:last,0,0)}
 function thumbs(){const p=P();$('looks').innerHTML=FILMS.map(f=>`<button class="look" data-id="${f.id}" aria-pressed="false"><canvas width="${p.th.width}" height="${p.th.height}"></canvas><b>${f.t}</b><i>${f.ls||f.iso}</i></button>`).join('');
-  for(const b of document.querySelectorAll('.look'))b.querySelector('canvas').getContext('2d').putImageData(develop(p.td,p.th.width,p.th.height,p.a,film(b.dataset.id),1,p.thh),0,0);
+  for(const b of document.querySelectorAll('.look')){const ai=b.dataset.id==='ai';b.setAttribute('aria-busy',ai&&!!p.aiBusy);
+    b.querySelector('canvas').getContext('2d').putImageData(develop(p.td,p.th.width,p.th.height,ai&&p.ai?p.ai.a:p.a,ai?(p.ai?p.ai.f:FILMS[0]):film(b.dataset.id),1,p.thh),0,0)}
   label()}
 function roll(){const many=photos.length>1,own=!photos[0].sample;$('rollSec').hidden=!own;$('saveAll').hidden=!many;$('all').hidden=!many;$('rollN').textContent=photos.length+' open';
   $('roll').innerHTML=own?photos.map((p,i)=>`<div class="rp"><button class="pick" data-i="${i}" aria-label="${esc(p.name)}" aria-pressed="false"><canvas width="${p.th.width}" height="${p.th.height}"></canvas></button><button class="x" data-x="${i}" aria-label="Remove ${esc(p.name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join(''):'';
@@ -285,12 +306,12 @@ function roll(){const many=photos.length>1,own=!photos[0].sample;$('rollSec').hi
 function removePhoto(i){const [gone]=photos.splice(i,1);if(gone&&gone.img&&gone.img.close)gone.img.close();
   if(!photos.length){const s=prep(sample(),'Sample scene');s.sample=true;photos=[s];cur=0}else if(i<cur)cur--;else if(cur>=photos.length)cur=photos.length-1;
   roll();select(cur);toast(`Removed ${gone.name}.`)}
-function select(i){cur=i;render();thumbs()}
-function setFilm(id){P().f=id;label();render()}
+function select(i){cur=i;render();thumbs();const p=P();if(p.f==='ai'&&!p.ai&&!p.aiBusy)gradeAI(p)}
+function setFilm(id){const p=P();if(id==='ai'&&!p.ai){gradeAI(p);return}p.aiWant=false;p.f=id;label();render()}
 
 $('looks').addEventListener('click',e=>{const b=e.target.closest('.look');if(b)setFilm(b.dataset.id)});
 $('roll').addEventListener('click',e=>{const x=e.target.closest('.x');if(x){removePhoto(+x.dataset.x);return}const b=e.target.closest('.pick');if(b)select(+b.dataset.i)});
-$('all').addEventListener('click',()=>{const f=P().f;photos.forEach(q=>q.f=f);toast(`${film(f).n} is now on all ${photos.length} photos.`)});
+$('all').addEventListener('click',()=>{const f=P().f;photos.forEach(q=>q.f=f);toast(f==='ai'?`AI grade is now on all ${photos.length} photos. Claude grades each one when you open or save it.`:`${film(f).n} is now on all ${photos.length} photos.`)});
 
 // press and hold the print to see it before grading
 const holdOn=e=>{if(e.button>0)return;orig=true;paint()};
@@ -301,7 +322,7 @@ pr.addEventListener('keydown',e=>{if(e.key===' '&&!orig){e.preventDefault();orig
 pr.addEventListener('keyup',e=>{if(e.key===' ')holdOff()});
 pr.tabIndex=0;
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape')$('ov').classList.remove('on');
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('ov').classList.remove('on');closeKey(true)}
   if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&!e.target.closest('.looks,.roll')){const i=FILMS.findIndex(f=>f.id===P().f)+(e.key==='ArrowRight'?1:-1);if(FILMS[i]){setFilm(FILMS[i].id);document.querySelector(`.look[data-id="${FILMS[i].id}"]`).scrollIntoView({block:'nearest',inline:'nearest'})}}});
 
 async function decode(f){try{return await createImageBitmap(f,{imageOrientation:'from-image'})}catch{
@@ -321,22 +342,22 @@ addEventListener('drop',e=>{e.preventDefault();pr.classList.remove('drag');load(
 // saving: the downloads capability where the viewer allows it, else a press-and-hold gallery
 (async()=>{try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch{dl=null}})();
 async function developFull(p){const c=capped(p.img,12e6),x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height);
-  x.putImageData(develop(d,c.width,c.height,p.a,film(p.f),1,halation(c)),0,0);
+  x.putImageData(develop(d,c.width,c.height,gradeOf(p),filmOf(p),1,halation(c)),0,0);
   return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('encode')),'image/jpeg',.93))}
-const fname=p=>(p.name.replace(/[^\w\- ]+/g,'').trim().slice(0,60)||'photo')+'-'+film(p.f).n.toLowerCase().replace(/\s+/g,'-')+'.jpg';
+const fname=p=>(p.name.replace(/[^\w\- ]+/g,'').trim().slice(0,60)||'photo')+'-'+filmOf(p).n.toLowerCase().replace(/\s+/g,'-')+'.jpg';
 // on an iPhone home-screen app, the share sheet's Save Image puts the print in Photos; it needs a fresh tap, so it lives on a button here
 const canShare=f=>{try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch{return false}};
 async function share(files){try{await navigator.share({files});toast(files.length>1?'Prints shared.':'Print shared.')}catch(e){if(e&&e.name!=='AbortError')toast('Sharing didn’t work. Press and hold the print instead.')}}
 function gallery(items){$('outs').innerHTML='';const files=items.map(({p,b})=>new File([b],fname(p),{type:'image/jpeg'})),sharing=files.length&&canShare(files[0]);
   $('ovp').textContent=sharing?'Tap Save to Photos, then choose Save Image. You can also press and hold a print.':'Press and hold a print, then choose Save to Photos. On a computer, right-click it and choose Save image.';
-  items.forEach(({p,b},i)=>{const url=URL.createObjectURL(b),fig=document.createElement('figure'),img=new Image();img.src=url;img.alt=p.name+', '+film(p.f).n;fig.append(img);
+  items.forEach(({p,b},i)=>{const url=URL.createObjectURL(b),fig=document.createElement('figure'),img=new Image();img.src=url;img.alt=p.name+', '+filmOf(p).n;fig.append(img);
     if(sharing){const bt=document.createElement('button');bt.className='btn ink';bt.textContent='Save to Photos';bt.addEventListener('click',()=>share([files[i]]));fig.append(bt)}
     else{const a=document.createElement('a');a.href=url;a.download=fname(p);a.textContent=fname(p);fig.append(a)}
     $('outs').append(fig)});
   if(sharing&&files.length>1&&navigator.canShare({files})){const bt=document.createElement('button');bt.className='btn';bt.textContent=`Save all ${files.length} to Photos`;bt.addEventListener('click',()=>share(files));$('outs').prepend(bt)}
   $('ov').classList.add('on');$('close').focus()}
 async function save(list){if(working)return;working=true;$('save').disabled=$('saveAll').disabled=true;state('Developing full size…');const fallback=[];let saved=0;
-  for(const p of list){await tick();let b;try{b=await developFull(p)}catch{toast('That photo couldn’t be developed at full size.');continue}
+  for(const p of list){await tick();if(p.f==='ai'&&!p.ai&&!(await ensureAI(p)))continue;let b;try{b=await developFull(p)}catch{toast('That photo couldn’t be developed at full size.');continue}
     if(!dl){fallback.push({p,b});continue}
     try{await dl.save({filename:fname(p),data:b});saved++}catch(e){const c=e&&e.code;
       if(c==='declined'){toast('Save cancelled.');break}
@@ -348,6 +369,87 @@ $('save').addEventListener('click',()=>save([P()]));
 $('saveAll').addEventListener('click',()=>save(photos));
 $('close').addEventListener('click',()=>$('ov').classList.remove('on'));
 $('ov').addEventListener('click',e=>{if(e.target===e.currentTarget)$('ov').classList.remove('on')});
+
+// AI grade: Claude looks at a small copy of the photo and returns settings for develop(); the full-size print is still made here
+const KEY='bloom.anthropicKey',key=()=>{try{return localStorage.getItem(KEY)||''}catch{return ''}};
+let SDK=null,keyThen=null;
+const AI_SYSTEM=`You are a professional colourist grading one photo taken on a phone. Look at the photo and choose settings for the editor described below so the result looks like a beautiful, intentional photograph: get exposure and white balance right first, then add a tasteful look that suits the subject, the light and the mood. When people are in the frame, natural skin tones matter most. Be restrained: most values should be small, and a setting you don't need stays at 0. Choose black and white only when the photo clearly gains from it.
+
+The editor applies the settings in this order, to every pixel, with channel values from 0 to 1:
+1. exposure multiplies the image by 2^exposure. temperature (+ warmer, - cooler) and tint (+ magenta, - green) shift the white balance.
+2. shadows (+ lifts dark tones) and highlights (- recovers bright tones), then contrast (+ more, - less) around mid-grey.
+3. saturation (-1 removes all colour, + richer) and vibrance (boosts muted colours more than strong ones).
+4. black_and_white converts to monochrome. shadow_color and highlight_color then add a colour to the dark and bright tones (split toning), for example shadow_color {r:-0.02,g:0.01,b:0.04} for teal shadows and highlight_color {r:0.03,g:0.015,b:-0.02} for warm highlights.
+5. fade lifts the blacks and softens the whites like a matte print. halation adds a red-orange glow around bright lights. vignette darkens the corners. grain adds film grain.
+
+Write the name and description in plain English for someone who isn't a photographer.`;
+const num=d=>({type:'number',description:d}),rgb=d=>({type:'object',description:d,additionalProperties:false,required:['r','g','b'],properties:{r:{type:'number'},g:{type:'number'},b:{type:'number'}}});
+const AI_FIELDS={
+  name:{type:'string',description:'A short name for this look: one or two words, at most 14 characters, such as "Golden hour" or "Soft teal".'},
+  description:{type:'string',description:'One short sentence, under 70 characters, saying what the grade does to this photo.'},
+  exposure:num('Exposure change in stops, -1.5 to 1.5. 0 leaves it unchanged.'),
+  temperature:num('White balance, -0.8 (cooler) to 0.8 (warmer).'),
+  tint:num('White balance, -0.6 (greener) to 0.6 (more magenta).'),
+  shadows:num('-0.4 to 0.6. Positive lifts the dark tones.'),
+  highlights:num('-0.6 to 0.4. Negative recovers bright tones.'),
+  contrast:num('-0.4 to 0.5.'),
+  saturation:num('-1 to 0.6. -1 is no colour.'),
+  vibrance:num('0 to 0.6.'),
+  black_and_white:{type:'boolean',description:'True to make the photo black and white.'},
+  shadow_color:rgb('Colour added to the shadows. Each channel -0.06 to 0.06; all 0 for none.'),
+  highlight_color:rgb('Colour added to the highlights. Each channel -0.06 to 0.06; all 0 for none.'),
+  fade:num('0 to 1. Matte lifted blacks.'),
+  halation:num('0 to 0.8. Glow around bright lights.'),
+  vignette:num('0 to 0.5.'),
+  grain:num('0 to 0.6.')};
+const AI_SCHEMA={type:'object',additionalProperties:false,required:Object.keys(AI_FIELDS),properties:AI_FIELDS};
+function toGrade(g){const n=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number(v)||0)),c=o=>['r','g','b'].map(k=>n(o&&o[k],-.06,.06));
+  const a=Object.assign(DEF(),{exp:n(g.exposure,-1.5,1.5),temp:n(g.temperature,-.8,.8),tint:n(g.tint,-.6,.6),sh:n(g.shadows,-.4,.6),hi:n(g.highlights,-.6,.4),con:n(g.contrast,-.4,.5),
+    sat:n(g.saturation,-1,.6),vib:n(g.vibrance,0,.6),fade:n(g.fade,0,1),hal:n(g.halation,0,.8),vig:n(g.vignette,0,.5),grain:n(g.grain,0,.6)});
+  const t=String(g.name||'').trim().slice(0,16)||'AI grade',d=String(g.description||'').trim().slice(0,120)||'Graded by Claude for this photo.';
+  return {a,f:{id:'ai',t,n:'AI grade',s:'Made by Claude for this photo',d,sat:1,con:0,lift:[0,0,0],gain:[1,1,1],gam:[1,1,1],sh:c(g.shadow_color),hi:c(g.highlight_color),bw:g.black_and_white?[.3,.59,.11]:undefined,grain:0,hal:0}}}
+async function askClaude(p){
+  if(!SDK)SDK=(await import('./vendor/anthropic-sdk.js')).default;
+  const client=new SDK({apiKey:key(),dangerouslyAllowBrowser:true});
+  const data=scaled(p.pv,1024).toDataURL('image/jpeg',.85).split(',')[1];
+  const r=await client.beta.messages.create({model:'claude-opus-5-5',max_tokens:16000,
+    betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+    output_config:{effort:'medium',format:{type:'json_schema',schema:AI_SCHEMA}},
+    system:AI_SYSTEM,
+    messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data}},{type:'text',text:'Grade this photo.'}]}]});
+  if(r.stop_reason==='refusal')throw {why:'Claude declined to grade this photo.'};
+  const t=r.content.find(b=>b.type==='text');if(!t)throw {why:'Claude didn’t send a grade back. Try again.'};
+  return toGrade(JSON.parse(t.text))}
+function aiError(e){
+  if(e&&e.why)return e.why;
+  if(SDK){
+    if(e instanceof SDK.AuthenticationError){setTimeout(()=>openKey(null),400);return 'That API key didn’t work. Check it and paste it again.'}
+    if(e instanceof SDK.PermissionDeniedError)return 'This API key isn’t allowed to use Claude. Check its permissions in the Claude Console.';
+    if(e instanceof SDK.RateLimitError)return 'Too many requests right now. Wait a minute and try again.';
+    if(e instanceof SDK.BadRequestError){const m=e.error&&e.error.error&&e.error.error.message;return m?'Claude couldn’t grade this photo: '+m:'Claude couldn’t grade this photo. Try again.'}
+    if(e instanceof SDK.APIConnectionError)return 'No connection. AI grade needs the internet.';
+    if(e instanceof SDK.APIError)return `Claude couldn’t grade this photo (error ${e.status}). Try again.`}
+  return navigator.onLine===false?'You’re offline. AI grade needs the internet.':'Claude couldn’t grade this photo. Try again.'}
+async function ensureAI(p){if(p.ai)return p.ai;if(!key()){openKey(null);return null}
+  if(p.aiBusy)return p.aiBusy;
+  p.aiBusy=(async()=>{try{p.ai=await askClaude(p);return p.ai}catch(e){toast(aiError(e));return null}})();
+  if(P()===p)thumbs();state('Claude is grading…');
+  const r=await p.aiBusy;p.aiBusy=null;state('Graded automatically');if(P()===p)thumbs();return r}
+async function gradeAI(p){p.aiWant=true;if(!key()){openKey(()=>gradeAI(p));return}
+  if(navigator.onLine===false){toast('You’re offline. AI grade needs the internet.');if(p.f==='ai'&&!p.ai){p.f='none';if(P()===p){label();render()}}return}
+  const r=await ensureAI(p);
+  if(!r){if(p.f==='ai'){p.f='none';if(P()===p){label();render();thumbs()}}return}
+  if(p.aiWant){p.f='ai';if(P()===p){label();render();thumbs()}toast(`Graded by Claude: ${r.f.t}.`)}}
+function openKey(then){keyThen=then;$('kin').value='';$('kdel').hidden=!key();$('kov').classList.add('on');setTimeout(()=>$('kin').focus(),50)}
+function closeKey(cancel){if(!$('kov').classList.contains('on'))return;$('kov').classList.remove('on');keyThen=null;
+  if(cancel){const p=P();if(p&&p.f==='ai'&&!p.ai&&!p.aiBusy){p.f='none';label();render();thumbs()}}}
+$('kform').addEventListener('submit',e=>{e.preventDefault();const v=$('kin').value.trim();if(!v)return;
+  try{localStorage.setItem(KEY,v)}catch{toast('This browser won’t save the key. Try the home-screen app.');return}
+  const then=keyThen;closeKey();toast('Key saved on this phone.');if(then)then()});
+$('kcancel').addEventListener('click',()=>closeKey(true));
+$('kdel').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch{}closeKey();toast('Key removed from this phone.')});
+$('kov').addEventListener('click',e=>{if(e.target===e.currentTarget)closeKey(true)});
+$('keyBtn').hidden=!AI_OK;$('keyBtn').addEventListener('click',()=>openKey(null));
 
 const s=prep(sample(),'Sample scene');s.sample=true;photos=[s];select(0);
 // works offline once installed: cache the app on its own site (not inside the Claude viewer, which allows no service worker)
