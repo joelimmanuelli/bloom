@@ -351,7 +351,9 @@ $('ov').addEventListener('click',e=>{if(e.target===e.currentTarget)$('ov').class
 
 const s=prep(sample(),'Sample scene');s.sample=true;photos=[s];select(0);
 // works offline once installed: cache the app on its own site (not inside the Claude viewer, which allows no service worker)
-if('serviceWorker' in navigator&&window.top===window&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&window.top===window&&isSecureContext){const sw=navigator.serviceWorker,had=!!sw.controller;let swapped=false;
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})}).catch(()=>{});
+  sw.addEventListener('controllerchange',()=>{if(had&&!swapped&&!photos.some(p=>!p.sample)){swapped=true;location.reload()}})}
 state('Graded automatically');
 if(document.fonts)document.fonts.ready.then(fitTitle);
 }
