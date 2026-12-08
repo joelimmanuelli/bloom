@@ -1,6 +1,6 @@
 {
-  "name": "Darkroom Film Lab",
-  "short_name": "Darkroom",
+  "name": "Bloom",
+  "short_name": "Bloom",
   "description": "Grades your photos automatically and develops them in a film stock look.",
   "start_url": "./",
   "scope": "./",

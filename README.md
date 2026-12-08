@@ -1,4 +1,4 @@
-# Darkroom Film Lab
+# Bloom
 
 A phone-first web app that grades photos automatically and develops them in a film stock look. Photos are processed in the browser and never uploaded.
 

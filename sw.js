@@ -1,5 +1,5 @@
-// Darkroom Film Lab offline cache. Bump VERSION whenever any file below changes.
-const VERSION = 'darkroom-v4';
+// Bloom offline cache. Bump VERSION whenever any file below changes.
+const VERSION = 'bloom-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/gloock-400.woff2', 'fonts/hanken-grotesk-var.woff2', 'fonts/hanken-grotesk-italic.woff2',
