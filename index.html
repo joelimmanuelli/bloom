@@ -412,7 +412,7 @@ async function askClaude(p){
   if(!SDK)SDK=(await import('./vendor/anthropic-sdk.js')).default;
   const client=new SDK({apiKey:key(),dangerouslyAllowBrowser:true});
   const data=scaled(p.pv,1024).toDataURL('image/jpeg',.85).split(',')[1];
-  const r=await client.beta.messages.create({model:'claude-opus-5-5',max_tokens:16000,
+  const r=await client.beta.messages.create({model:'claude-sonnet-5-5',max_tokens:16000,
     betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
     output_config:{effort:'medium',format:{type:'json_schema',schema:AI_SCHEMA}},
     system:AI_SYSTEM,
