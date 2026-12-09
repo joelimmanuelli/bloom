@@ -1,5 +1,5 @@
 // Bloom offline cache. Bump VERSION whenever any file below changes.
-const VERSION = 'bloom-v9';
+const VERSION = 'bloom-v10';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'fonts/gloock-400.woff2', 'fonts/hanken-grotesk-var.woff2', 'fonts/hanken-grotesk-italic.woff2',

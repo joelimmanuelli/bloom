@@ -128,7 +128,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
   <header class="head">
     <div class="sw" id="sw" aria-label="Colours in this print"><span></span><span></span><span></span><span></span></div>
   </header>
-  <div class="titlebox"><h1 id="title"><span id="tt">Early Summer</span></h1></div>
+  <div class="titlebox"><h1 id="title"><span id="tt">Bloom</span></h1></div>
   <figure class="print" id="print" aria-label="Your photo. Press and hold to see the original." style="margin:0">
     <canvas id="cv"></canvas>
     <span class="tag">Original, before grading</span>
@@ -183,7 +183,7 @@ const FILMS=[
 ];
 // the AI grade calls the Anthropic API, which the Claude viewer's sandbox doesn't allow
 const AI_OK=window.top===window;if(!AI_OK)FILMS.splice(1,1);
-const DEFAULT_LOOK='summer';
+const DEFAULT_LOOK='portrait';
 const DEF=()=>({exp:0,con:0,hi:0,sh:0,temp:0,tint:0,sat:0,vib:0,fade:0,grain:0,hal:0,vig:0});
 const cl=x=>x<0?0:x>1?1:x;
 const PHONE=matchMedia('(pointer:coarse)').matches;
@@ -300,7 +300,7 @@ function roll(){const many=photos.length>1,own=photos.length>0;$('page').classLi
 function removePhoto(i){const [gone]=photos.splice(i,1);if(gone&&gone.img&&gone.img.close)gone.img.close();
   if(!photos.length){cur=0;last=null;roll();blank();toast(`Removed ${gone.name}.`);return}else if(i<cur)cur--;else if(cur>=photos.length)cur=photos.length-1;
   roll();select(cur);toast(`Removed ${gone.name}.`)}
-function blank(){const f=film(DEFAULT_LOOK);$('tt').textContent=f.t;$('poster').style.setProperty('--ar','.8');for(const s of $('sw').children){s.style.backgroundColor='';s.title=''}
+function blank(){$('tt').textContent='Bloom';$('poster').style.setProperty('--ar','.8');for(const s of $('sw').children){s.style.backgroundColor='';s.title=''}
   document.documentElement.style.removeProperty('--title');fitTitle()}
 function select(i){if(!photos.length){blank();return}cur=i;render();thumbs();const p=P();if(p.f==='ai'&&!p.ai&&!p.aiBusy)gradeAI(p)}
 function setFilm(id){const p=P();if(!p)return;if(id==='ai'&&!p.ai){gradeAI(p);return}p.aiWant=false;p.f=id;label();render()}
