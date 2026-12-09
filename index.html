@@ -48,10 +48,6 @@ h1{margin:0;font:400 80px/.8 Gloock,"Bodoni 72",Didot,"Bodoni MT",Georgia,serif;
 .tag{position:absolute;left:10px;top:10px;font-size:13px;font-weight:600;padding:5px 10px;background:var(--paper);color:var(--ink);opacity:0;pointer-events:none;transition:opacity .15s}
 .busy{position:absolute;right:10px;top:10px;font-size:13px;font-weight:600;padding:5px 10px;background:var(--ink);color:var(--paper);pointer-events:none}
 .busy:empty{display:none}
-.start{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:4px;text-align:center;padding:20px;color:var(--ink)}
-.start svg.i{width:34px;height:34px;margin-bottom:10px}
-.start b{font-weight:700;font-size:17px}.start i{color:var(--mut);font-size:14px}
-.empty .start{display:grid}.empty .pcap,.empty #cv,.empty #lookSec{display:none}.empty .poster{--ar:.8 !important}
 .print.orig .tag{opacity:1}.print.orig .pcap{opacity:0}
 .print.drag{outline:2px dashed var(--ink);outline-offset:6px}
 .side{grid-area:side;display:grid;gap:22px;margin-top:24px;align-content:start}
@@ -123,18 +119,17 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 </style>
 </head>
 <body>
-<main class="page empty" id="page">
+<main class="page" id="page">
   <div class="poster" id="poster">
   <header class="head">
     <div class="sw" id="sw" aria-label="Colours in this print"><span></span><span></span><span></span><span></span></div>
   </header>
-  <div class="titlebox"><h1 id="title"><span id="tt">Bloom</span></h1></div>
+  <div class="titlebox"><h1 id="title"><span id="tt">Portrait</span></h1></div>
   <figure class="print" id="print" aria-label="Your photo. Press and hold to see the original." style="margin:0">
     <canvas id="cv"></canvas>
     <span class="tag">Original, before grading</span>
     <span class="busy" id="busy" role="status"></span>
-    <figcaption class="pcap"><b id="fname"></b><i id="fdesc"></i></figcaption>
-    <span class="start" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V7m-5 5 5-5 5 5M5 4h14"/></svg><b>Open a photo</b><i>It’s graded the moment it opens.</i></span>
+    <figcaption class="pcap"><b id="fname">Portrait 400, after Kodak Portra</b><i id="fdesc">Soft contrast, warm skin, gentle pastels, fine grain.</i></figcaption>
   </figure>
   </div>
   <aside class="side">
@@ -142,7 +137,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
       <div class="sh"><div class="pair"><b>Your photos</b><i id="rollN">1 open</i></div><button class="link" id="all">Use this look on all</button></div>
       <div class="roll" id="roll"></div>
     </section>
-    <section class="sec" id="lookSec" aria-label="Film stocks">
+    <section class="sec" aria-label="Film stocks">
       <div class="sh"><div class="pair"><b>Film stock</b><i>Pick one. Hold the print to see the original.</i></div><button class="link" id="keyBtn" hidden>API key</button></div>
       <div class="looks" id="looks"></div>
     </section>
@@ -183,7 +178,6 @@ const FILMS=[
 ];
 // the AI grade calls the Anthropic API, which the Claude viewer's sandbox doesn't allow
 const AI_OK=window.top===window;if(!AI_OK)FILMS.splice(1,1);
-const DEFAULT_LOOK='portrait';
 const DEF=()=>({exp:0,con:0,hi:0,sh:0,temp:0,tint:0,sat:0,vib:0,fade:0,grain:0,hal:0,vig:0});
 const cl=x=>x<0?0:x>1?1:x;
 const PHONE=matchMedia('(pointer:coarse)').matches;
@@ -245,8 +239,11 @@ function autoGrade(pd){
 }
 function prep(img,name){
   const pv=scaled(img,PHONE?1280:1600),th=scaled(img,240),pd=pv.getContext('2d').getImageData(0,0,pv.width,pv.height);
-  return {name,img,pv,pd,ph:halation(pv),th,td:th.getContext('2d').getImageData(0,0,th.width,th.height),thh:halation(th),a:autoGrade(pd),f:DEFAULT_LOOK};
+  return {name,img,pv,pd,ph:halation(pv),th,td:th.getContext('2d').getImageData(0,0,th.width,th.height),thh:halation(th),a:autoGrade(pd),f:'portrait'};
 }
+// the app's own photo opens first, a stand-in until you open your own (bundled, so it works offline)
+let startImg=null;
+function sample(){if(startImg)return startImg;const c=mk(800,900),x=c.getContext('2d');x.fillStyle='#ddd6c9';x.fillRect(0,0,800,900);return c}
 
 // colours of the print: the strongest hues first, then a neutral; greys by tone for black and white
 const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
@@ -278,7 +275,7 @@ function fitTitle(){const h=$('title'),s=$('tt');h.style.fontSize='100px';const 
   const cap=matchMedia('(min-width:960px)').matches?Math.max(64,innerHeight*.12):Math.max(44,innerHeight*.075);h.style.fontSize=Math.min(100*box/w*.985,cap)+'px'}
 const ro=new ResizeObserver(fitTitle);ro.observe($('page'));
 
-function label(){const p=P();if(!p)return;const f=p.f==='ai'&&!p.ai?film('ai'):filmOf(p);
+function label(){const p=P(),f=p.f==='ai'&&!p.ai?film('ai'):filmOf(p);
   $('tt').textContent=f.t;$('fname').textContent=f.id==='none'?'No film, auto grade only':f.n+', '+f.s[0].toLowerCase()+f.s.slice(1);$('fdesc').textContent=f.d;fitTitle();
   for(const b of document.querySelectorAll('.look'))b.setAttribute('aria-pressed',b.dataset.id===p.f);
   for(const b of document.querySelectorAll('.roll .pick'))b.setAttribute('aria-pressed',+b.dataset.i===cur)}
@@ -289,21 +286,19 @@ function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const
   const cols=palette(last);[...$('sw').children].forEach((s,i)=>{s.style.backgroundColor=hex(cols[i]);s.title=hex(cols[i])});
   document.documentElement.style.setProperty('--title',titleInk(cols))})}
 function paint(){if(!last)return;pr.classList.toggle('orig',orig);ctx.putImageData(orig?P().pd:last,0,0)}
-function thumbs(){const p=P();if(!p)return;$('looks').innerHTML=FILMS.map(f=>`<button class="look" data-id="${f.id}" aria-pressed="false"><canvas width="${p.th.width}" height="${p.th.height}"></canvas><b>${f.t}</b><i>${f.ls||f.iso}</i></button>`).join('');
+function thumbs(){const p=P();$('looks').innerHTML=FILMS.map(f=>`<button class="look" data-id="${f.id}" aria-pressed="false"><canvas width="${p.th.width}" height="${p.th.height}"></canvas><b>${f.t}</b><i>${f.ls||f.iso}</i></button>`).join('');
   for(const b of document.querySelectorAll('.look')){const ai=b.dataset.id==='ai';b.setAttribute('aria-busy',ai&&!!p.aiBusy);
     b.querySelector('canvas').getContext('2d').putImageData(develop(p.td,p.th.width,p.th.height,ai&&p.ai?p.ai.a:p.a,ai?(p.ai?p.ai.f:FILMS[0]):film(b.dataset.id),1,p.thh),0,0)}
   label()}
-function roll(){const many=photos.length>1,own=photos.length>0;$('page').classList.toggle('empty',!own);$('save').disabled=!own;$('rollSec').hidden=!own;$('saveAll').hidden=!many;$('all').hidden=!many;$('rollN').textContent=photos.length+' open';
+function roll(){const many=photos.length>1,own=!photos[0].sample;$('rollSec').hidden=!own;$('saveAll').hidden=!many;$('all').hidden=!many;$('rollN').textContent=photos.length+' open';
   $('roll').innerHTML=own?photos.map((p,i)=>`<div class="rp"><button class="pick" data-i="${i}" aria-label="${esc(p.name)}" aria-pressed="false"><canvas width="${p.th.width}" height="${p.th.height}"></canvas></button><button class="x" data-x="${i}" aria-label="Remove ${esc(p.name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join(''):'';
   for(const b of document.querySelectorAll('.roll .pick'))b.querySelector('canvas').getContext('2d').drawImage(photos[b.dataset.i].th,0,0)}
-// remove a photo from the session; the last one out brings back the empty start screen
+// remove a photo from the session; the last one out brings back the sample
 function removePhoto(i){const [gone]=photos.splice(i,1);if(gone&&gone.img&&gone.img.close)gone.img.close();
-  if(!photos.length){cur=0;last=null;roll();blank();toast(`Removed ${gone.name}.`);return}else if(i<cur)cur--;else if(cur>=photos.length)cur=photos.length-1;
+  if(!photos.length){const s=prep(sample(),'Bloom');s.sample=true;photos=[s];cur=0}else if(i<cur)cur--;else if(cur>=photos.length)cur=photos.length-1;
   roll();select(cur);toast(`Removed ${gone.name}.`)}
-function blank(){$('tt').textContent='Bloom';$('poster').style.setProperty('--ar','.8');for(const s of $('sw').children){s.style.backgroundColor='';s.title=''}
-  document.documentElement.style.removeProperty('--title');fitTitle()}
-function select(i){if(!photos.length){blank();return}cur=i;render();thumbs();const p=P();if(p.f==='ai'&&!p.ai&&!p.aiBusy)gradeAI(p)}
-function setFilm(id){const p=P();if(!p)return;if(id==='ai'&&!p.ai){gradeAI(p);return}p.aiWant=false;p.f=id;label();render()}
+function select(i){cur=i;render();thumbs();const p=P();if(p.f==='ai'&&!p.ai&&!p.aiBusy)gradeAI(p)}
+function setFilm(id){const p=P();if(id==='ai'&&!p.ai){gradeAI(p);return}p.aiWant=false;p.f=id;label();render()}
 
 $('looks').addEventListener('click',e=>{const b=e.target.closest('.look');if(b)setFilm(b.dataset.id)});
 $('roll').addEventListener('click',e=>{const x=e.target.closest('.x');if(x){removePhoto(+x.dataset.x);return}const b=e.target.closest('.pick');if(b)select(+b.dataset.i)});
@@ -314,7 +309,7 @@ const holdOn=e=>{if(e.button>0)return;orig=true;paint()};
 const holdOff=()=>{if(!orig)return;orig=false;paint()};
 pr.addEventListener('pointerdown',holdOn);for(const ev of['pointerup','pointerleave','pointercancel'])pr.addEventListener(ev,holdOff);
 pr.addEventListener('contextmenu',e=>e.preventDefault());
-pr.addEventListener('keydown',e=>{if(!photos.length){if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}return}if(e.key===' '&&!orig){e.preventDefault();orig=true;paint()}});
+pr.addEventListener('keydown',e=>{if(e.key===' '&&!orig){e.preventDefault();orig=true;paint()}});
 pr.addEventListener('keyup',e=>{if(e.key===' ')holdOff()});
 pr.tabIndex=0;
 
@@ -324,8 +319,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('ov').classList.r
 async function decode(f){try{return await createImageBitmap(f,{imageOrientation:'from-image'})}catch{
   const url=URL.createObjectURL(f),im=new Image();im.src=url;await im.decode();return im}}
 async function load(files){files=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name));if(!files.length)return;
-  state('Developing…');await tick();const list=photos.slice(),first=list.length;let bad=0;
-  for(const f of files){try{const p=prep(await decode(f),f.name.replace(/\.\w+$/,''));p.f=P()?P().f:DEFAULT_LOOK;list.push(p)}catch{bad++}await tick()}
+  state('Developing…');await tick();const list=photos[0]&&photos[0].sample?[]:photos.slice(),first=list.length;let bad=0;
+  for(const f of files){try{const p=prep(await decode(f),f.name.replace(/\.\w+$/,''));p.f=P()?P().f:'portrait';list.push(p)}catch{bad++}await tick()}
   state('Graded automatically');
   if(list.length===first){toast('That photo couldn’t be opened. Try a JPEG, PNG or WebP.');return}
   photos=list;roll();select(first);
@@ -361,7 +356,7 @@ async function save(list){if(working)return;working=true;$('save').disabled=$('s
       if(['host_unavailable','unavailable','not_granted','capability_disabled','capability_removed'].includes(c))dl=null;fallback.push({p,b})}}
   working=false;$('save').disabled=$('saveAll').disabled=false;state('Graded automatically');
   if(saved)toast(saved>1?`${saved} prints saved.`:'Print saved.');if(fallback.length)gallery(fallback)}
-$('save').addEventListener('click',()=>save([P()]));
+$('save').addEventListener('click',()=>{if(P())save([P()])});
 $('saveAll').addEventListener('click',()=>save(photos));
 $('close').addEventListener('click',()=>$('ov').classList.remove('on'));
 $('ov').addEventListener('click',e=>{if(e.target===e.currentTarget)$('ov').classList.remove('on')});
@@ -447,13 +442,12 @@ $('kdel').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch{}
 $('kov').addEventListener('click',e=>{if(e.target===e.currentTarget)closeKey(true)});
 $('keyBtn').hidden=!AI_OK;$('keyBtn').addEventListener('click',()=>openKey(null));
 
-// no photo yet: tapping the empty print opens the picker
-pr.addEventListener('click',()=>{if(!photos.length)$('file').click()});
-roll();select(0);
+(async()=>{try{startImg=await decode(await (await fetch('images/start.jpg')).blob())}catch{}
+  if(!photos.length){const s=prep(sample(),'Bloom');s.sample=true;photos=[s];select(0)}})();
 // works offline once installed: cache the app on its own site (not inside the Claude viewer, which allows no service worker)
 if('serviceWorker' in navigator&&window.top===window&&isSecureContext){const sw=navigator.serviceWorker,had=!!sw.controller;let swapped=false;
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})}).catch(()=>{});
-  sw.addEventListener('controllerchange',()=>{if(had&&!swapped&&!photos.length){swapped=true;location.reload()}})}
+  sw.addEventListener('controllerchange',()=>{if(had&&!swapped&&!photos.some(p=>!p.sample)){swapped=true;location.reload()}})}
 state('Graded automatically');
 if(document.fonts)document.fonts.ready.then(fitTitle);
 }
